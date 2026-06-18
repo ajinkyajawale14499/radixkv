@@ -1,16 +1,41 @@
 [project]
 name = "radixkv"
 version = "0.1.0"
-description = "Add your description here"
+description = "Pure-Python radix-tree prefix cache (SGLang RadixAttention-style)"
 readme = "README.md"
+authors = [
+    { name = "Ajinkya Jawale", email = "ajinkyajawale14499@gmail.com" }
+]
 requires-python = ">=3.11"
 dependencies = [
-    "matplotlib>=3.11.0",
-    "numpy>=2.4.6",
+    "matplotlib>=3.9",
+    "numpy>=2.0",
 ]
 
 [dependency-groups]
 dev = [
     "jupyter>=1.1.1",
-    "ruff>=0.15.17",
+    "pytest>=8",
+    "pytest-bdd>=8.1.0",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.9,<1"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# pytest-bdd 8.1.0 triggers PytestRemovedIn10Warning via pytest 9 fixture internals — remove when pytest-bdd fixes it upstream
+filterwarnings = [
+    "ignore:Passing nodeid to _register_fixture:DeprecationWarning",
+    "ignore:Passing baseid to FixtureDef:DeprecationWarning",
 ]
