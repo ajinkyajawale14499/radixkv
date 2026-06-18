@@ -111,6 +111,27 @@ class RadixCache:
         )
         new_internal.children[tokens[pos_after]] = new_leaf
 
+    def evict_one(self) -> bool:
+        """Evict the LRU leaf. Internal nodes (with children) are never evicted directly."""
+        leaves: list[tuple[float, TreeNode, int]] = []  # (last_touched, parent, edge_key)
+
+        def collect(node: TreeNode, parent: TreeNode, key: int) -> None:
+            if node.children:
+                for k, c in node.children.items():
+                    collect(c, node, k)
+            else:
+                leaves.append((node.last_touched, parent, key))
+
+        for k, c in self.root.children.items():
+            collect(c, self.root, k)
+
+        if not leaves:
+            return False
+        leaves.sort(key=lambda x: x[0])
+        _, parent, key = leaves[0]
+        del parent.children[key]
+        return True
+
     def num_blocks(self) -> int:
         """Count nodes with a block_ptr set."""
         count = 0
@@ -185,3 +206,41 @@ if __name__ == "__main__":
     assert matched == 3 and ptr == 10  # falls back to (1,2,3) block_ptr
 
     print("Task 3: lookup asserts passed")
+
+    # Task 4 asserts — eviction
+    cache = RadixCache()
+
+    # Empty cache → nothing to evict
+    assert cache.evict_one() is False
+
+    # Insert three disjoint sequences with controlled timestamps
+    cache.insert((1, 1), block_ptr=1)
+    time.sleep(0.001)
+    cache.insert((2, 2), block_ptr=2)
+    time.sleep(0.001)
+    cache.insert((3, 3), block_ptr=3)
+    assert cache.num_blocks() == 3
+
+    # Evict — oldest leaf goes first
+    assert cache.evict_one() is True
+    assert cache.num_blocks() == 2
+    assert 1 not in cache.root.children  # (1,1) was the oldest
+
+    # Touch (2,2) via lookup; (3,3) becomes oldest
+    time.sleep(0.001)
+    cache.lookup((2, 2))
+    time.sleep(0.001)
+    assert cache.evict_one() is True
+    assert 3 not in cache.root.children
+
+    # Internal node with children should not be evicted; only leaves
+    cache = RadixCache()
+    cache.insert((1, 2, 3), block_ptr=10)
+    cache.insert((1, 2, 4), block_ptr=11)  # forces split at (1,2)
+    # Cache now: root -> (1,2) internal -> (3) leaf, (4) leaf
+    assert cache.num_blocks() == 2
+    cache.evict_one()
+    # One leaf gone, internal node + other leaf remain
+    assert cache.num_blocks() == 1
+
+    print("Task 4: eviction asserts passed")
