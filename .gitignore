@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+uv.lock.bak
+.DS_Store
+.ipynb_checkpoints/
+results/
+docs/adr/
+notes/
+scratch/
