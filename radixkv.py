@@ -47,6 +47,30 @@ class RadixCache:
                 self._split_and_insert(node, child, first, match_len, tokens, pos, block_ptr, now)
                 return
 
+    def lookup(self, tokens: tuple[int, ...]) -> tuple[int, Optional[int]]:
+        """Return (matched_prefix_length, block_ptr_of_furthest_matched_terminal)."""
+        now = time.monotonic()
+        node = self.root
+        pos = 0
+        last_block_ptr: Optional[int] = None
+        while pos < len(tokens):
+            first = tokens[pos]
+            if first not in node.children:
+                break
+            child = node.children[first]
+            match_len = self._edge_match_len(child.edge_tokens, tokens, pos)
+            if match_len == 0:
+                break
+            if match_len < len(child.edge_tokens):
+                pos += match_len  # partial edge match — count it but stop
+                break
+            pos += match_len
+            child.last_touched = now
+            if child.block_ptr is not None:
+                last_block_ptr = child.block_ptr
+            node = child
+        return pos, last_block_ptr
+
     @staticmethod
     def _edge_match_len(edge: tuple[int, ...], tokens: tuple[int, ...], pos: int) -> int:
         n = 0
@@ -126,3 +150,38 @@ if __name__ == "__main__":
     assert cache.num_blocks() == 4
 
     print("Task 2: insert asserts passed")
+
+    # Task 3 asserts — lookup correctness
+    cache = RadixCache()
+
+    # Empty cache → no match
+    matched, ptr = cache.lookup((1, 2, 3))
+    assert matched == 0 and ptr is None
+
+    # Insert then exact lookup
+    cache.insert((1, 2, 3), block_ptr=10)
+    matched, ptr = cache.lookup((1, 2, 3))
+    assert matched == 3 and ptr == 10
+
+    # Longer query → match up to leaf, return its block_ptr
+    matched, ptr = cache.lookup((1, 2, 3, 4, 5))
+    assert matched == 3 and ptr == 10
+
+    # Shorter query → match prefix-of-edge, no block_ptr returned
+    matched, ptr = cache.lookup((1, 2))
+    assert matched == 2 and ptr is None
+
+    # Disjoint query → 0 match
+    matched, ptr = cache.lookup((9, 9, 9))
+    assert matched == 0 and ptr is None
+
+    # Split scenario — descend through internal node
+    cache.insert((1, 2, 7, 8), block_ptr=20)
+    matched, ptr = cache.lookup((1, 2, 7, 8))
+    assert matched == 4 and ptr == 20
+
+    # Ancestor block_ptr fallback: query goes past a node with block_ptr but no full sub-match
+    matched, ptr = cache.lookup((1, 2, 3, 99))
+    assert matched == 3 and ptr == 10  # falls back to (1,2,3) block_ptr
+
+    print("Task 3: lookup asserts passed")
