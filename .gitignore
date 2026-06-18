@@ -6,6 +6,7 @@ __pycache__/
 .venv/
 uv.lock.bak
 .DS_Store
+.idea/
 .ipynb_checkpoints/
 results/
 docs/adr/
